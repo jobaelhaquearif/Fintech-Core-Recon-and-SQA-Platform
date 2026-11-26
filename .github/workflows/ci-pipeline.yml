@@ -1,0 +1,38 @@
+name: Fintech Core Recon & SQA CI Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python Dependencies & Run Recon Pytest Suite
+        run: |
+          pip install -r recon-analytics-python/requirements.txt
+          python -m pytest -v
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Compile Java Payment Switch & Run SQA Edge-Case Suite
+        run: |
+          mkdir -p payment-gateway-java/target qa-automation-java/target
+          javac -d payment-gateway-java/target payment-gateway-java/src/main/java/com/fintech/gateway/*.java
+          javac -cp payment-gateway-java/target -d qa-automation-java/target qa-automation-java/src/test/java/com/fintech/sqa/*.java
+          java -cp "payment-gateway-java/target:qa-automation-java/target" com.fintech.sqa.PaymentSwitchSqaTest
