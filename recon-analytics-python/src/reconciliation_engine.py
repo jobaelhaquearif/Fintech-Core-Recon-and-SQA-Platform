@@ -1,72 +1,88 @@
 ﻿import os
+import csv
 import json
-import pandas as pd
+from collections import Counter
 
 def run_reconciliation():
     os.makedirs("recon-analytics-python/output", exist_ok=True)
     
-    gw_df = pd.read_csv("recon-analytics-python/data/gateway_txn_log.csv")
-    bank_df = pd.read_csv("recon-analytics-python/data/bank_settlement_log.csv")
+    with open("recon-analytics-python/data/gateway_txn_log.csv", "r", encoding="utf-8") as f:
+        gw_rows = list(csv.DictReader(f))
+        
+    with open("recon-analytics-python/data/bank_settlement_log.csv", "r", encoding="utf-8") as f:
+        bank_rows = list(csv.DictReader(f))
+        
+    bank_counts = Counter(row["rrn"] for row in bank_rows)
+    duplicate_rrns = {rrn for rrn, count in bank_counts.items() if count > 1}
     
-    # Detect Duplicate Settlements in Bank
-    bank_counts = bank_df["rrn"].value_counts()
-    duplicate_rrns = bank_counts[bank_counts > 1].index.tolist()
-    
-    # Deduplicate bank records for clean amount comparison while flagging duplicates
-    bank_dedup = bank_df.drop_duplicates(subset=["rrn"], keep="first")
-    
-    merged = pd.merge(gw_df, bank_dedup, on=["rrn", "auth_code"], how="outer")
-    
+    bank_map = {}
+    for row in bank_rows:
+        if row["rrn"] not in bank_map:
+            bank_map[row["rrn"]] = row
+            
     disputes = []
     matched_count = 0
+    breakdown = {}
     
-    for _, row in merged.iterrows():
-        rrn = row["rrn"]
-        gw_amt = row.get("gateway_amount")
-        bk_amt = row.get("bank_amount")
+    for gw in gw_rows:
+        rrn = gw["rrn"]
+        gw_amt = float(gw["gateway_amount"])
+        bk = bank_map.get(rrn)
         
         if rrn in duplicate_rrns:
+            bk_amt = float(bk["bank_amount"])
+            issue = "DUPLICATE_SETTLEMENT"
             disputes.append({
                 "rrn": rrn,
-                "channel": row.get("channel", "UNKNOWN"),
-                "issue_type": "DUPLICATE_SETTLEMENT",
+                "channel": gw["channel"],
+                "issue_type": issue,
                 "gateway_amount": gw_amt,
                 "bank_amount": bk_amt,
                 "variance": bk_amt
             })
-        elif pd.isna(bk_amt):
+            breakdown[issue] = breakdown.get(issue, 0) + 1
+        elif bk is None:
+            issue = "MISSING_IN_BANK"
             disputes.append({
                 "rrn": rrn,
-                "channel": row.get("channel", "UNKNOWN"),
-                "issue_type": "MISSING_IN_BANK",
+                "channel": gw["channel"],
+                "issue_type": issue,
                 "gateway_amount": gw_amt,
                 "bank_amount": 0.0,
                 "variance": gw_amt
             })
-        elif round(gw_amt - bk_amt, 2) != 0:
-            disputes.append({
-                "rrn": rrn,
-                "channel": row.get("channel", "UNKNOWN"),
-                "issue_type": "AMOUNT_MISMATCH",
-                "gateway_amount": gw_amt,
-                "bank_amount": bk_amt,
-                "variance": round(gw_amt - bk_amt, 2)
-            })
+            breakdown[issue] = breakdown.get(issue, 0) + 1
         else:
-            matched_count += 1
+            bk_amt = float(bk["bank_amount"])
+            if round(gw_amt - bk_amt, 2) != 0:
+                issue = "AMOUNT_MISMATCH"
+                disputes.append({
+                    "rrn": rrn,
+                    "channel": gw["channel"],
+                    "issue_type": issue,
+                    "gateway_amount": gw_amt,
+                    "bank_amount": bk_amt,
+                    "variance": round(gw_amt - bk_amt, 2)
+                })
+                breakdown[issue] = breakdown.get(issue, 0) + 1
+            else:
+                matched_count += 1
 
-    disputes_df = pd.DataFrame(disputes)
-    disputes_df.to_csv("recon-analytics-python/output/dispute_action_report.csv", index=False)
-    
+    if disputes:
+        with open("recon-analytics-python/output/dispute_action_report.csv", "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=disputes[0].keys())
+            writer.writeheader()
+            writer.writerows(disputes)
+            
     summary = {
-        "total_gateway_txns": int(len(gw_df)),
-        "matched_txns": int(matched_count),
-        "total_disputes": int(len(disputes)),
-        "match_rate_percent": round((matched_count / len(gw_df)) * 100, 2),
-        "disputes_breakdown": disputes_df["issue_type"].value_counts().to_dict() if not disputes_df.empty else {}
+        "total_gateway_txns": len(gw_rows),
+        "matched_txns": matched_count,
+        "total_disputes": len(disputes),
+        "match_rate_percent": round((matched_count / len(gw_rows)) * 100, 2),
+        "disputes_breakdown": breakdown
     }
     
-    with open("recon-analytics-python/output/recon_summary.json", "w") as f:
+    with open("recon-analytics-python/output/recon_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=4)
         
     print("[SUCCESS] Reconciliation Completed:", json.dumps(summary, indent=2))

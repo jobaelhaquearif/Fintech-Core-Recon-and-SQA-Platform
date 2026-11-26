@@ -1,6 +1,6 @@
 ﻿import os
+import csv
 import random
-import pandas as pd
 from faker import Faker
 from datetime import datetime, timedelta
 
@@ -25,7 +25,6 @@ def generate_synthetic_fintech_data(num_records=100):
         amount = round(random.uniform(500.0, 25000.0), 2)
         txn_time = (base_time + timedelta(minutes=i * 3)).strftime("%Y-%m-%d %H:%M:%S")
         
-        # Gateway Log Record
         gateway_records.append({
             "rrn": rrn,
             "auth_code": auth_code,
@@ -36,12 +35,9 @@ def generate_synthetic_fintech_data(num_records=100):
             "timestamp": txn_time
         })
         
-        # Inject realistic anomalies for QA & Recon validation
         if i == 15:
-            # Anomaly 1: Missing in Bank Settlement (Gateway Success, Bank Missing)
             continue
         elif i == 30:
-            # Anomaly 2: Amount Mismatch (Fee deduction / settlement discrepancy)
             bank_records.append({
                 "rrn": rrn,
                 "auth_code": auth_code,
@@ -49,7 +45,6 @@ def generate_synthetic_fintech_data(num_records=100):
                 "settlement_status": "SETTLED"
             })
         elif i == 45:
-            # Anomaly 3: Duplicate Settlement in Bank
             for _ in range(2):
                 bank_records.append({
                     "rrn": rrn,
@@ -58,7 +53,6 @@ def generate_synthetic_fintech_data(num_records=100):
                     "settlement_status": "SETTLED"
                 })
         else:
-            # Normal Matched Transaction
             bank_records.append({
                 "rrn": rrn,
                 "auth_code": auth_code,
@@ -66,12 +60,17 @@ def generate_synthetic_fintech_data(num_records=100):
                 "settlement_status": "SETTLED"
             })
 
-    gw_df = pd.DataFrame(gateway_records)
-    bank_df = pd.DataFrame(bank_records)
-    
-    gw_df.to_csv("recon-analytics-python/data/gateway_txn_log.csv", index=False)
-    bank_df.to_csv("recon-analytics-python/data/bank_settlement_log.csv", index=False)
-    print(f"[INFO] Generated {len(gw_df)} Gateway records and {len(bank_df)} Bank records safely.")
+    with open("recon-analytics-python/data/gateway_txn_log.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=gateway_records[0].keys())
+        writer.writeheader()
+        writer.writerows(gateway_records)
+
+    with open("recon-analytics-python/data/bank_settlement_log.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=bank_records[0].keys())
+        writer.writeheader()
+        writer.writerows(bank_records)
+
+    print(f"[INFO] Generated {len(gateway_records)} Gateway records and {len(bank_records)} Bank records safely.")
 
 if __name__ == "__main__":
     generate_synthetic_fintech_data()
