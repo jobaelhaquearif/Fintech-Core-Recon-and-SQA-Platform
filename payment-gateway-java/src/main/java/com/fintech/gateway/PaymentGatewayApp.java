@@ -1,4 +1,4 @@
-﻿package com.fintech.gateway;
+package com.fintech.gateway;
 
 public class PaymentGatewayApp {
     public static void main(String[] args) {

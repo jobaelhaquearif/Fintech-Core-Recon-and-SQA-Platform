@@ -1,4 +1,4 @@
-﻿package com.fintech.gateway;
+package com.fintech.gateway;
 
 import java.util.HashMap;
 import java.util.Map;

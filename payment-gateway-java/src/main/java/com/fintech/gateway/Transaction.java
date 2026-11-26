@@ -1,4 +1,4 @@
-﻿package com.fintech.gateway;
+package com.fintech.gateway;
 
 import java.time.LocalDateTime;
 
