@@ -1,0 +1,28 @@
+﻿# Sensitive & Generated Data Files (Strict Compliance)
+*.csv
+*.xlsx
+*.xls
+*.log
+*.db
+*.sqlite
+recon-analytics-python/output/
+recon-analytics-python/data/
+
+# Python Cache & Virtual Env
+__pycache__/
+*.py[cod]
+venv/
+.env
+.pytest_cache/
+
+# Java & Maven Build Artifacts
+target/
+*.class
+*.jar
+.idea/
+*.iml
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
