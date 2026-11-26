@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fintech Core Recon & SQA Command Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased">
+
+    <!-- Top Navigation Bar -->
+    <nav class="border-b border-slate-800 bg-slate-900/90 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="h-9 w-9 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-lg">
+                F
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-tight text-white">Fintech Core Recon &amp; SQA Command Center</h1>
+                <p class="text-xs text-slate-400">Multi-Channel Payment Operations, 3-Way Reconciliation &amp; Release Readiness</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium px-3 py-2 rounded-lg transition">
+                <span>Upload Recon JSON</span>
+                <input type="file" id="reconFileInput" accept=".json" class="hidden">
+            </label>
+            <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium px-3 py-2 rounded-lg transition">
+                <span>Upload QA JSON</span>
+                <input type="file" id="qaFileInput" accept=".json" class="hidden">
+            </label>
+            <span id="releaseBadge" class="px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+                RELEASE GATE: GO
+            </span>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6 space-y-6">
+
+        <!-- KPI Summary Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <p class="text-xs uppercase tracking-wider text-slate-400">Total Gateway Txns</p>
+                <p id="kpiTotalTxns" class="text-3xl font-bold text-white mt-2">100</p>
+                <p class="text-xs text-slate-500 mt-1">100% Synthetic ISO-8583 Stream</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <p class="text-xs uppercase tracking-wider text-slate-400">Recon Match Rate</p>
+                <p id="kpiMatchRate" class="text-3xl font-bold text-emerald-400 mt-2">97.0%</p>
+                <p id="kpiMatchedCount" class="text-xs text-slate-500 mt-1">97 Matched Cleanly</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <p class="text-xs uppercase tracking-wider text-slate-400">Flagged Disputes</p>
+                <p id="kpiDisputes" class="text-3xl font-bold text-amber-400 mt-2">3</p>
+                <p class="text-xs text-slate-500 mt-1">Auto-routed to Dispute Queue</p>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <p class="text-xs uppercase tracking-wider text-slate-400">Java SQA Suite</p>
+                <p id="kpiQaScore" class="text-3xl font-bold text-sky-400 mt-2">5 / 5</p>
+                <p class="text-xs text-slate-500 mt-1">Idempotency, Limits &amp; Refunds Verified</p>
+            </div>
+        </section>
+
+        <!-- Charts Row -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <h2 class="text-sm font-semibold text-slate-200 mb-4">Reconciliation Anomaly Breakdown</h2>
+                <div class="h-64">
+                    <canvas id="disputeChart"></canvas>
+                </div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <h2 class="text-sm font-semibold text-slate-200 mb-4">Payment Channel Volume Distribution</h2>
+                <div class="h-64">
+                    <canvas id="channelChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- SQA Automated Test Execution Table -->
+        <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-200">Automated Financial SQA Test Suite Results</h2>
+                <span class="text-xs text-slate-400">Module: qa-automation-java</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-800/60 text-slate-400 text-xs uppercase">
+                        <tr>
+                            <th class="px-6 py-3">Test Case ID &amp; Scenario</th>
+                            <th class="px-6 py-3">ISO-8583 / Rule</th>
+                            <th class="px-6 py-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="qaTableBody" class="divide-y divide-slate-800">
+                        <tr>
+                            <td class="px-6 py-3 font-medium">TC-01: Valid Card Payment Approval</td>
+                            <td class="px-6 py-3 text-slate-400">ISO-00 Approved</td>
+                            <td class="px-6 py-3"><span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-400">PASS</span></td>
+                        </tr>
+                        <tr>
+                            <td class="px-6 py-3 font-medium">TC-02: Idempotency Duplicate Prevention</td>
+                            <td class="px-6 py-3 text-slate-400">ISO-94 Duplicate Guard</td>
+                            <td class="px-6 py-3"><span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-400">PASS</span></td>
+                        </tr>
+                        <tr>
+                            <td class="px-6 py-3 font-medium">TC-03: Max Transaction Limit Enforcement</td>
+                            <td class="px-6 py-3 text-slate-400">ISO-61 Exceeds Limit</td>
+                            <td class="px-6 py-3"><span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-400">PASS</span></td>
+                        </tr>
+                        <tr>
+                            <td class="px-6 py-3 font-medium">TC-04: Partial &amp; Full Refund Lifecycle</td>
+                            <td class="px-6 py-3 text-slate-400">Ledger State Transition</td>
+                            <td class="px-6 py-3"><span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-400">PASS</span></td>
+                        </tr>
+                        <tr>
+                            <td class="px-6 py-3 font-medium">TC-05: Over-Refund Vulnerability Block</td>
+                            <td class="px-6 py-3 text-slate-400">ISO-61 Balance Guard</td>
+                            <td class="px-6 py-3"><span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-400">PASS</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let disputeChartInstance = null;
+
+        function renderCharts(breakdown) {
+            const labels = Object.keys(breakdown);
+            const values = Object.values(breakdown);
+
+            const ctx1 = document.getElementById('disputeChart').getContext('2d');
+            if (disputeChartInstance) disputeChartInstance.destroy();
+            disputeChartInstance = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Flagged Cases',
+                        data: values,
+                        backgroundColor: ['#f59e0b', '#ef4444', '#8b5cf6'],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: '#1e293b' } },
+                        x: { ticks: { color: '#94a3b8' }, grid: { display: false } }
+                    }
+                }
+            });
+
+            const ctx2 = document.getElementById('channelChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['VISA Card', 'Mastercard', 'MFS Wallet', 'NPSB IBFT'],
+                    datasets: [{
+                        data: [32, 24, 28, 16],
+                        backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'right', labels: { color: '#cbd5e1' } } }
+                }
+            });
+        }
+
+        // Initial Default Render matching Python & Java Output
+        renderCharts({
+            "MISSING_IN_BANK": 1,
+            "AMOUNT_MISMATCH": 1,
+            "DUPLICATE_SETTLEMENT": 1
+        });
+
+        // Live JSON Upload Handler for Recon Summary
+        document.getElementById('reconFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const data = JSON.parse(evt.target.result);
+                document.getElementById('kpiTotalTxns').textContent = data.total_gateway_txns;
+                document.getElementById('kpiMatchRate').textContent = data.match_rate_percent + '%';
+                document.getElementById('kpiMatchedCount').textContent = data.matched_txns + ' Matched Cleanly';
+                document.getElementById('kpiDisputes').textContent = data.total_disputes;
+                if (data.disputes_breakdown) renderCharts(data.disputes_breakdown);
+            };
+            reader.readAsText(file);
+        });
+
+        // Live JSON Upload Handler for QA Results
+        document.getElementById('qaFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const data = JSON.parse(evt.target.result);
+                document.getElementById('kpiQaScore').textContent = `${data.passed} / ${data.total}`;
+                const badge = document.getElementById('releaseBadge');
+                badge.textContent = `RELEASE GATE: ${data.release_gate}`;
+                badge.className = data.release_gate === 'GO'
+                    ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                    : 'px-3 py-1.5 rounded-full text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/40';
+            };
+            reader.readAsText(file);
+        });
+    </script>
+</body>
+</html>
